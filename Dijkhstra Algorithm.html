@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dijkstra's Algorithm Visualizer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* A vibrant, colorful theme with a distinct color palette */
+        :root {
+            --bg-color: #1e2a4a; /* Deep Blue */
+            --card-bg-color: #2b395b;
+            --border-color: #4a5d85;
+            --text-color: #e0e7f2;
+            --primary-color: #1abc9c; /* Turquoise */
+            --run-btn-color: #f39c12; /* Orange */
+            --reset-btn-color: #e74c3c; /* Red */
+            --hover-color: #3e537c;
+            --selected-color: #e84393; /* Pink */
+            --path-edge-color: #ffc93c; /* Golden Yellow for shortest path */
+            --node-color: #2ecc71; /* Vibrant Green for unvisited nodes */
+            --visited-node-color: #bdc3c7; /* Light Grey for visited nodes */
+            --edge-color: #95a5a6;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 2rem;
+        }
+
+        .app-container {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .controls-bar {
+            display: flex;
+            gap: 1rem;
+            padding: 1rem;
+            background-color: var(--card-bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            flex-wrap: wrap; /* Allows buttons to wrap on smaller screens */
+        }
+
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border: none;
+            background-color: var(--hover-color);
+            color: var(--text-color);
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            background-color: #4a638c;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn.active-mode {
+            background-color: var(--primary-color);
+        }
+
+        .btn.run-btn {
+            background-color: var(--run-btn-color);
+        }
+
+        .btn.reset-btn {
+            background-color: var(--reset-btn-color);
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 700px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            background-color: var(--card-bg-color);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        canvas {
+            display: block;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background-color: var(--card-bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            font-size: 0.9rem;
+        }
+
+        .info-label {
+            color: #b3c0d4;
+        }
+
+        .info-value {
+            font-weight: 700;
+            color: var(--text-color);
+            margin-top: 0.25rem;
+        }
+
+        .info-list {
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 0.8rem;
+            line-height: 1.5;
+            background-color: #1e2a4a;
+            padding: 0.5rem;
+            border-radius: 4px;
+            margin-top: 0.5rem;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        #speedSlider {
+            width: 100%;
+            -webkit-appearance: none;
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            outline: none;
+            transition: background 0.2s;
+        }
+
+        #speedSlider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--primary-color);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background-color: var(--card-bg-color);
+            margin: 15% auto;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            width: 80%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+        }
+        
+        .modal-input {
+            width: 100%;
+            padding: 0.5rem;
+            margin: 1rem 0;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            text-align: center;
+        }
+        
+        @media (max-width: 1024px) {
+            .app-container {
+                grid-template-columns: 1fr;
+                padding: 1rem;
+            }
+            .controls-bar {
+                flex-wrap: wrap;
+            }
+            .sidebar {
+                order: -1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <h1 class="text-3xl font-bold">Dijkstra's Algorithm Visualizer</h1>
+            <p class="text-gray-400 mt-2">Build a graph and watch the shortest path emerge.</p>
+
+            <!-- Top Bar with Buttons -->
+            <div class="controls-bar">
+                <button id="runDijkstraBtn" class="btn run-btn">Run Dijkstra</button>
+                <button id="resetBtn" class="btn reset-btn">Reset</button>
+                <button id="loadSampleGraphBtn" class="btn">Load Sample Graph 1</button>
+                <button id="loadSampleGraph2Btn" class="btn">Load Sample Graph 2</button>
+            </div>
+            
+            <!-- Canvas for Visualization -->
+            <div id="canvas-container"></div>
+        </main>
+
+        <!-- Sidebar for Info and User Inputs -->
+        <aside class="sidebar">
+            <div class="card mb-6">
+                <h2 class="card-title">Graph Editor</h2>
+                <div class="flex flex-col gap-4">
+                    <div class="flex flex-col items-start">
+                        <label for="addNodeInput" class="text-sm text-gray-400 mb-1">Add Vertex</label>
+                        <input type="text" id="addNodeInput" class="modal-input" placeholder="Vertex name (e.g., A, 1, Home)">
+                        <button id="addNodeBtn" class="btn w-full">Add Vertex</button>
+                    </div>
+                    <div class="flex flex-col items-start">
+                        <label class="text-sm text-gray-400 mb-1">Add Edge (select 2 vertices)</label>
+                        <button id="addEdgeBtn" class="btn w-full">Select Vertices</button>
+                    </div>
+                     <div class="flex flex-col items-start">
+                        <label class="text-sm text-gray-400 mb-1">Remove a Vertex</label>
+                        <button id="removeNodeBtn" class="btn w-full">Remove Vertex</button>
+                    </div>
+                    <div class="flex flex-col items-start">
+                        <label class="text-sm text-gray-400 mb-1">Move a Vertex</label>
+                        <button id="moveNodeBtn" class="btn w-full">Move Vertex</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-6">
+                <h2 class="card-title">Algorithm Controls</h2>
+                <div class="speed-control">
+                    <label for="speedSlider" class="text-sm text-gray-400">Speed</label>
+                    <input type="range" id="speedSlider" min="10" max="1000" value="500">
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 class="card-title">Algorithm State</h2>
+                <div class="info-item">
+                    <span class="info-label">Start Node:</span>
+                    <span id="startNode" class="info-value">A</span>
+                </div>
+                <div class="info-item mt-4">
+                    <span class="info-label">Distances:</span>
+                    <div id="distancesInfo" class="info-list">None</div>
+                </div>
+                <div class="info-item mt-4">
+                    <span class="info-label">Shortest Path:</span>
+                    <div id="shortestPathInfo" class="info-list">None</div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Edge Weight Modal -->
+    <div id="weightModal" class="modal">
+        <div class="modal-content">
+            <h3 class="text-xl font-bold">Enter Edge Weight</h3>
+            <input type="number" id="weightInput" class="modal-input" value="1" min="1">
+            <button id="saveWeightBtn" class="btn run-btn">Add Edge</button>
+        </div>
+    </div>
+
+    <!-- p5.js and script links -->
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.4.0/lib/p5.js"></script>
+    <script>
+        // --- Dijkstra's Algorithm Visualization Script (p5.js) ---
+
+        // --- Global Variables ---
+        let canvas;
+        let nodes = [];
+        let edges = [];
+        let distances = {};
+        let previous = {};
+        let visited = new Set();
+        let pq = []; // Priority queue (simulated with a sorted array)
+        let running = false;
+        let selectedNodes = [];
+        let draggedNode = null;
+        let currentMode = 'none';
+        let startNodeId = 'A';
+
+        // --- UI Element References ---
+        let runDijkstraBtn, resetBtn, addNodeBtn, addEdgeBtn, removeNodeBtn, loadSampleGraphBtn, moveNodeBtn, loadSampleGraph2Btn;
+        let addNodeInput, weightModal, weightInput, saveWeightBtn;
+        let startNodeEl, distancesInfoEl, shortestPathInfoEl, speedSlider;
+
+        // --- p5.js setup function ---
+        function setup() {
+            const container = document.getElementById('canvas-container');
+            canvas = createCanvas(container.offsetWidth, container.offsetHeight);
+            canvas.parent('canvas-container');
+            
+            // Initialize UI elements
+            runDijkstraBtn = document.getElementById('runDijkstraBtn');
+            resetBtn = document.getElementById('resetBtn');
+            addNodeBtn = document.getElementById('addNodeBtn');
+            addEdgeBtn = document.getElementById('addEdgeBtn');
+            removeNodeBtn = document.getElementById('removeNodeBtn');
+            loadSampleGraphBtn = document.getElementById('loadSampleGraphBtn');
+            moveNodeBtn = document.getElementById('moveNodeBtn');
+            addNodeInput = document.getElementById('addNodeInput');
+            weightModal = document.getElementById('weightModal');
+            weightInput = document.getElementById('weightInput');
+            saveWeightBtn = document.getElementById('saveWeightBtn');
+            startNodeEl = document.getElementById('startNode');
+            distancesInfoEl = document.getElementById('distancesInfo');
+            shortestPathInfoEl = document.getElementById('shortestPathInfo');
+            speedSlider = document.getElementById('speedSlider');
+            loadSampleGraph2Btn = document.getElementById('loadSampleGraph2Btn');
+            
+            // Add event listeners for buttons
+            runDijkstraBtn.addEventListener('click', runDijkstra);
+            resetBtn.addEventListener('click', resetGraph);
+            addNodeBtn.addEventListener('click', () => { addNode(addNodeInput.value); });
+            addEdgeBtn.addEventListener('click', () => { toggleMode('add-edge'); });
+            removeNodeBtn.addEventListener('click', () => { toggleMode('remove-node'); });
+            moveNodeBtn.addEventListener('click', () => { toggleMode('move-node'); });
+            loadSampleGraphBtn.addEventListener('click', generateSampleGraph1);
+            loadSampleGraph2Btn.addEventListener('click', generateSampleGraph2);
+
+
+            saveWeightBtn.addEventListener('click', () => {
+                const weight = parseInt(weightInput.value);
+                if (selectedNodes.length === 2 && !isNaN(weight) && weight > 0) {
+                    addEdge(selectedNodes[0].id, selectedNodes[1].id, weight);
+                    weightModal.style.display = 'none';
+                    selectedNodes = [];
+                    toggleMode('none');
+                }
+            });
+
+            // Handle modal closure
+            window.onclick = function(event) {
+                if (event.target == weightModal) {
+                    weightModal.style.display = 'none';
+                    selectedNodes = [];
+                    toggleMode('none');
+                }
+            };
+            
+            resetGraph();
+        }
+
+        // --- p5.js draw function (main animation loop) ---
+        function draw() {
+            background(getComputedStyle(document.body).getPropertyValue('--card-bg-color'));
+            
+            // Draw edges first
+            for (let edge of edges) {
+                let from = nodes.find(n => n.id === edge.from);
+                let to = nodes.find(n => n.id === edge.to);
+
+                // Determine if this edge is part of the shortest path
+                let isPath = false;
+                for (let nodeId in previous) {
+                    if ((previous[nodeId] === from.id && nodeId === to.id) || (previous[nodeId] === to.id && nodeId === from.id)) {
+                        isPath = true;
+                        break;
+                    }
+                }
+
+                strokeWeight(isPath ? 4 : 2);
+                stroke(isPath ? getComputedStyle(document.body).getPropertyValue('--path-edge-color') : getComputedStyle(document.body).getPropertyValue('--edge-color'));
+                if (from && to) {
+                    line(from.x, from.y, to.x, to.y);
+                    
+                    // Draw edge weight
+                    fill(getComputedStyle(document.body).getPropertyValue('--text-color'));
+                    noStroke();
+                    let midX = (from.x + to.x) / 2;
+                    let midY = (from.y + to.y) / 2;
+                    text(edge.weight, midX, midY - 5);
+                }
+            }
+            
+            // Draw all nodes
+            for (let node of nodes) {
+                let isVisited = visited.has(node.id);
+                let isStart = node.id === startNodeId;
+                let isSelected = selectedNodes.includes(node);
+                
+                strokeWeight(2);
+                
+                // Set stroke color based on state
+                stroke(isSelected ? getComputedStyle(document.body).getPropertyValue('--selected-color') : getComputedStyle(document.body).getPropertyValue('--border-color'));
+
+                // Set fill color based on state
+                if (isStart) {
+                    fill(getComputedStyle(document.body).getPropertyValue('--run-btn-color'));
+                } else if (isVisited) {
+                    fill(getComputedStyle(document.body).getPropertyValue('--visited-node-color'));
+                } else {
+                    fill(getComputedStyle(document.body).getPropertyValue('--node-color'));
+                }
+                
+                ellipse(node.x, node.y, 30);
+                
+                // Draw node label (A, B, C...)
+                fill(getComputedStyle(document.body).getPropertyValue('--text-color'));
+                textAlign(CENTER, CENTER);
+                textSize(14);
+                text(node.id, node.x, node.y);
+            }
+        }
+
+        // --- Mouse and Touch Event Handlers ---
+        function mousePressed() {
+            // Check for clicks on nodes only when not in 'none' mode
+            for (let node of nodes) {
+                let d = dist(mouseX, mouseY, node.x, node.y);
+                if (d < 15) { // If the click is on a node
+                    if (currentMode === 'add-edge' || currentMode === 'remove-node') {
+                        handleNodeClick(node);
+                        return; // Exit after handling the click
+                    } else if (currentMode === 'move-node') {
+                        draggedNode = node;
+                        return;
+                    }
+                }
+            }
+        }
+
+        function mouseDragged() {
+            if (draggedNode) {
+                draggedNode.x = mouseX;
+                draggedNode.y = mouseY;
+            }
+        }
+
+        function mouseReleased() {
+            draggedNode = null;
+        }
+
+        function handleNodeClick(node) {
+            if (currentMode === 'add-edge') {
+                if (!selectedNodes.includes(node)) {
+                    selectedNodes.push(node);
+                }
+                if (selectedNodes.length === 2) {
+                    // Two nodes are selected, show modal for weight
+                    weightModal.style.display = 'block';
+                    weightInput.focus();
+                }
+            } else if (currentMode === 'remove-node') {
+                removeNode(node.id);
+                toggleMode('none');
+            }
+        }
+
+        function toggleMode(mode) {
+            currentMode = mode;
+            selectedNodes = [];
+            document.querySelectorAll('.btn').forEach(btn => btn.classList.remove('active-mode'));
+            if (mode === 'add-edge') {
+                addEdgeBtn.classList.add('active-mode');
+            } else if (mode === 'remove-node') {
+                removeNodeBtn.classList.add('active-mode');
+            } else if (mode === 'move-node') {
+                moveNodeBtn.classList.add('active-mode');
+            }
+        }
+
+        // --- Graph Building Functions ---
+        function addNode(id, x = null, y = null) {
+            const trimmedId = id.trim();
+            if (!trimmedId || nodes.some(n => n.id === trimmedId)) {
+                return; // Invalid or duplicate ID
+            }
+            const nodeX = x === null ? random(50, width - 50) : x;
+            const nodeY = y === null ? random(50, height - 50) : y;
+            nodes.push({ id: trimmedId, x: nodeX, y: nodeY });
+
+            if (nodes.length === 1) {
+                startNodeId = trimmedId;
+                startNodeEl.textContent = startNodeId;
+            }
+        }
+
+        function removeNode(id) {
+            nodes = nodes.filter(n => n.id !== id);
+            edges = edges.filter(e => e.from !== id && e.to !== id);
+            resetVisualizationState();
+            if (nodes.length > 0) {
+                startNodeId = nodes[0].id;
+                startNodeEl.textContent = nodes[0].id;
+            }
+        }
+
+        function addEdge(fromId, toId, weight) {
+            if (fromId === toId) return;
+            let edgeExists = edges.some(e => 
+                (e.from === fromId && e.to === toId) || (e.from === toId && e.to === fromId)
+            );
+            if (!edgeExists) {
+                edges.push({ from: fromId, to: toId, weight: parseInt(weight) });
+            }
+        }
+
+        function resetGraph() {
+            nodes = [];
+            edges = [];
+            resetVisualizationState();
+            clear();
+            background('#2b395b');
+        }
+
+        function generateSampleGraph1() {
+            resetGraph();
+            
+            // Define nodes with fixed coordinates to match the provided image
+            addNode('A', width * 0.2, height * 0.4);
+            addNode('B', width * 0.4, height * 0.2);
+            addNode('C', width * 0.4, height * 0.6);
+            addNode('D', width * 0.6, height * 0.2);
+            addNode('E', width * 0.6, height * 0.6);
+            addNode('F', width * 0.8, height * 0.4);
+
+            // Define edges with fixed weights from the provided image
+            addEdge('A', 'B', 4);
+            addEdge('A', 'C', 5);
+            addEdge('B', 'D', 9);
+            addEdge('B', 'C', 11);
+            addEdge('B', 'E', 7);
+            addEdge('D', 'F', 2);
+            addEdge('C', 'E', 3);
+            addEdge('E', 'F', 6);
+            addEdge('D', 'E', 13);
+            
+            // Set the start node
+            startNodeId = 'A';
+            startNodeEl.textContent = startNodeId;
+        }
+
+        function generateSampleGraph2() {
+            resetGraph();
+            // Define nodes with fixed coordinates to match the second image
+            addNode('0', width * 0.1, height * 0.4);
+            addNode('1', width * 0.3, height * 0.2);
+            addNode('2', width * 0.5, height * 0.2);
+            addNode('3', width * 0.7, height * 0.2);
+            addNode('4', width * 0.9, height * 0.4);
+            addNode('5', width * 0.7, height * 0.6);
+            addNode('6', width * 0.5, height * 0.8);
+            addNode('7', width * 0.3, height * 0.6);
+            addNode('8', width * 0.5, height * 0.5);
+
+            // Define edges with fixed weights from the second image
+            addEdge('0', '1', 4);
+            addEdge('0', '7', 8);
+            addEdge('1', '2', 8);
+            addEdge('1', '7', 11);
+            addEdge('2', '3', 7);
+            addEdge('2', '8', 2);
+            addEdge('2', '5', 4);
+            addEdge('3', '4', 9);
+            addEdge('3', '5', 14);
+            addEdge('4', '5', 10);
+            addEdge('5', '6', 2);
+            addEdge('6', '7', 1);
+            addEdge('6', '8', 6);
+            addEdge('7', '8', 7);
+
+            // Set the start node to '0'
+            startNodeId = '0';
+            startNodeEl.textContent = startNodeId;
+        }
+
+        function resetVisualizationState() {
+            running = false;
+            visited.clear();
+            pq = [];
+            distances = {};
+            previous = {};
+            distancesInfoEl.textContent = 'None';
+            shortestPathInfoEl.textContent = 'None';
+            updateUIButtons();
+        }
+
+        // --- Dijkstra's Algorithm Functions ---
+        function initDijkstra() {
+            distances = {};
+            previous = {};
+            visited.clear();
+            pq = [];
+
+            nodes.forEach(node => {
+                distances[node.id] = Infinity;
+                previous[node.id] = null;
+            });
+
+            distances[startNodeId] = 0;
+            pq.push({ node: startNodeId, distance: 0 });
+            
+            // Update the UI with initial distances
+            updateDistancesInfo();
+        }
+
+        function runDijkstra() {
+            if (nodes.length < 2 || running) {
+                return;
+            }
+            
+            running = true;
+            initDijkstra();
+            dijkstraStep();
+        }
+
+        function dijkstraStep() {
+            if (pq.length === 0 || visited.size === nodes.length) {
+                running = false;
+                updateUIButtons();
+                return;
+            }
+            
+            // Sort to get the node with the minimum distance (simulated priority queue)
+            pq.sort((a, b) => a.distance - b.distance);
+            const { node: smallestNodeId, distance: smallestDistance } = pq.shift();
+            
+            if (visited.has(smallestNodeId)) {
+                dijkstraStep(); // Skip if already visited
+                return;
+            }
+            
+            visited.add(smallestNodeId);
+            
+            // Get all neighbors of the current node
+            const currentEdges = edges.filter(e => e.from === smallestNodeId || e.to === smallestNodeId);
+            
+            currentEdges.forEach(edge => {
+                let neighborId = edge.from === smallestNodeId ? edge.to : edge.from;
+                if (!visited.has(neighborId)) {
+                    let newDistance = smallestDistance + edge.weight;
+                    if (newDistance < distances[neighborId]) {
+                        distances[neighborId] = newDistance;
+                        previous[neighborId] = smallestNodeId;
+                        pq.push({ node: neighborId, distance: newDistance });
+                    }
+                }
+            });
+            
+            updateDistancesInfo();
+            updateShortestPathInfo();
+            
+            if (running) {
+                setTimeout(dijkstraStep, 1000 - speedSlider.value); // Dynamic speed based on slider
+            }
+        }
+
+        function updateDistancesInfo() {
+            let info = '';
+            for (let id in distances) {
+                info += `${id}: ${distances[id]}\n`;
+            }
+            distancesInfoEl.textContent = info;
+        }
+
+        function updateShortestPathInfo() {
+            // Find the shortest path to every node from the start node
+            let pathInfo = '';
+            let foundPath = false;
+            nodes.forEach(node => {
+                const path = [];
+                let currentNodeId = node.id;
+                while (currentNodeId) {
+                    path.unshift(currentNodeId);
+                    currentNodeId = previous[currentNodeId];
+                }
+
+                if (path[0] === startNodeId && path.length > 1) {
+                    pathInfo += `${startNodeId} to ${node.id}: ${path.join(' -> ')} (Cost: ${distances[node.id]})\n`;
+                    foundPath = true;
+                }
+            });
+
+            if (foundPath) {
+                shortestPathInfoEl.textContent = pathInfo;
+            }
+        }
+
+        // --- UI Logic and State Management ---
+        function updateUIButtons() {
+            const btnsToDisable = [runDijkstraBtn];
+            for (let btn of btnsToDisable) {
+                btn.disabled = running;
+            }
+        }
+    </script>
+</body>
+</html>
